@@ -70,6 +70,8 @@ class MeshData:
   mesh_faceadr: wp.array[int]
   mesh_face: wp.array[wp.vec3i]
   data_id: int
+  # the frame ray_mesh maps a point and direction out of: sdf and sdf_grad hand it points already in the geom's own
+  # frame, so this is the identity, never the geom's world pose
   pos: wp.vec3
   mat: wp.mat33
   size: wp.vec3
@@ -480,6 +482,8 @@ def sdf(type: int, p: wp.vec3, attr: vec_pluginattr, sdf_type: int, volume_data:
     return box(p, attr_vec3)
   elif type == GeomType.ELLIPSOID:
     return ellipsoid(p, attr_vec3)
+  elif type == GeomType.MESH and volume_data.valid:
+    return sample_volume_sdf(p, volume_data)
   elif type == GeomType.MESH and mesh_data.valid:
     mesh_data.pnt = p
     mesh_data.vec = -wp.normalize(p)
@@ -517,8 +521,6 @@ def sdf(type: int, p: wp.vec3, attr: vec_pluginattr, sdf_type: int, volume_data:
       return sample_volume_sdf(p, volume_data)
     else:
       return user_sdf(p, attr, sdf_type)
-  elif type == GeomType.MESH and volume_data.valid:
-    return sample_volume_sdf(p, volume_data)
   wp.printf("ERROR: SDF type not implemented\n")
   return 0.0
 
@@ -542,6 +544,8 @@ def sdf_grad(
     return grad_box(p, attr_vec3)
   elif type == GeomType.ELLIPSOID:
     return grad_ellipsoid(p, attr_vec3)
+  elif type == GeomType.MESH and volume_data.valid:
+    return sample_volume_grad(p, volume_data)
   elif type == GeomType.MESH and mesh_data.valid:
     mesh_data.pnt = p
     mesh_data.vec = -wp.normalize(p)
@@ -568,8 +572,6 @@ def sdf_grad(
       return sample_volume_grad(p, volume_data)
     else:
       return user_sdf_grad(p, attr, sdf_type)
-  elif type == GeomType.MESH and volume_data.valid:
-    return sample_volume_grad(p, volume_data)
   wp.printf("ERROR: SDF grad type not implemented\n")
   return wp.vec3(0.0)
 
@@ -960,8 +962,8 @@ def _sdf_narrowphase(
   mesh_data1.mesh_faceadr = mesh_faceadr
   mesh_data1.mesh_face = mesh_face
   mesh_data1.data_id = geom_dataid[dataid_setid, g1]
-  mesh_data1.pos = geom1.pos
-  mesh_data1.mat = geom1.rot
+  mesh_data1.pos = wp.vec3(0.0)
+  mesh_data1.mat = wp.identity(n=3, dtype=float)
   mesh_data1.size = geom1.size
   mesh_data1.pnt = wp.vec3(-1.0)
   mesh_data1.vec = wp.vec3(0.0)
@@ -973,8 +975,8 @@ def _sdf_narrowphase(
   mesh_data2.mesh_faceadr = mesh_faceadr
   mesh_data2.mesh_face = mesh_face
   mesh_data2.data_id = geom_dataid[dataid_setid, g2]
-  mesh_data2.pos = geom2.pos
-  mesh_data2.mat = geom2.rot
+  mesh_data2.pos = wp.vec3(0.0)
+  mesh_data2.mat = wp.identity(n=3, dtype=float)
   mesh_data2.size = geom2.size
   mesh_data2.pnt = wp.vec3(-1.0)
   mesh_data2.vec = wp.vec3(0.0)
